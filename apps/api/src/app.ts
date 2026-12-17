@@ -1,3 +1,4 @@
+import { workloadSchema } from "@tokentuner/shared";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";

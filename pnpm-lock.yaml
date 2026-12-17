@@ -194,6 +194,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@tokentuner/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       cors:
         specifier: ^2.8.6
         version: 2.8.6
@@ -240,6 +243,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@tokentuner/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -283,6 +289,12 @@ importers:
       vite:
         specifier: ^8.4.3
         version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)
+
+  packages/shared:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
 packages:
 
