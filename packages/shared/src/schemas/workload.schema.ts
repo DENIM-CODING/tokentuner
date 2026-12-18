@@ -1,6 +1,7 @@
+
 import { z } from "zod";
 
-export const workloadSchema = z.object({
+export const workloadLineSchema = z.object({
   provider: z.enum([
     "openai",
     "anthropic",
@@ -40,4 +41,9 @@ export const workloadSchema = z.object({
   batchEligibleShare: z.number().min(0).max(1),
 });
 
+export const workloadSchema = z.object({
+  lines: z.array(workloadLineSchema).min(1).max(20),
+});
+
+export type WorkloadLine = z.infer<typeof workloadLineSchema>;
 export type Workload = z.infer<typeof workloadSchema>;
