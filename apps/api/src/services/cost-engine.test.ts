@@ -9,6 +9,7 @@ import {
   type Workload,
 } from "@tokentuner/shared";
 import { calculateCombinedOptimization } from "@tokentuner/shared";
+import { recommendModelRoute } from "@tokentuner/shared";
 
 const workload: Workload = {
   lines: [
@@ -269,6 +270,113 @@ describe("calculateBaselineCost", () => {
     expect(result.meterlineSavingsUsd).toBeCloseTo(
       result.baselineCostUsd * 0.2,
     );
+  });
+
+  it("recommends a cheaper model that meets quality and task requirements", () => {
+    const currentPricing: ModelPricing = {
+      ...catalog.models[0]!,
+      qualityTier: "frontier",
+      supportedTaskTypes: ["chat", "code"],
+    };
+
+    const cheaperModel: ModelPricing = {
+      provider: "google",
+      model: "cheaper-chat",
+      inputPerMillionUsd: 0.5,
+      outputPerMillionUsd: 2,
+      sourceUrl: "https://example.com/cheaper",
+      verifiedAt: "2026-12-19",
+      qualityTier: "balanced",
+      supportedTaskTypes: ["chat"],
+    };
+
+    const routingCatalog: PricingCatalog = {
+      ...catalog,
+      models: [currentPricing, cheaperModel],
+    };
+
+    const result = recommendModelRoute(
+      workload.lines[0]!,
+      currentPricing,
+      routingCatalog,
+    );
+
+    expect(result.status).toBe("optimized");
+
+    if (result.status === "optimized") {
+      expect(result.recommendedModel).toBe("cheaper-chat");
+      expect(result.savingsUsd).toBeGreaterThan(0);
+      expect(result.savingsPercent).toBeGreaterThan(0);
+      expect(result.reason).toContain("balanced");
+    }
+  });
+
+  it("does not recommend a model below the required quality tier", () => {
+    const currentPricing: ModelPricing = {
+      ...catalog.models[0]!,
+      qualityTier: "frontier",
+      supportedTaskTypes: ["chat"],
+    };
+
+    const budgetModel: ModelPricing = {
+      provider: "google",
+      model: "budget-chat",
+      inputPerMillionUsd: 0.1,
+      outputPerMillionUsd: 0.5,
+      sourceUrl: "https://example.com/budget",
+      verifiedAt: "2026-12-19",
+      qualityTier: "budget",
+      supportedTaskTypes: ["chat"],
+    };
+
+    const routingCatalog: PricingCatalog = {
+      ...catalog,
+      models: [currentPricing, budgetModel],
+    };
+
+    const result = recommendModelRoute(
+      workload.lines[0]!,
+      currentPricing,
+      routingCatalog,
+    );
+
+    expect(result.status).toBe("keep_current");
+  });
+
+  it("does not recommend a model that does not support the task type", () => {
+    const currentPricing: ModelPricing = {
+      ...catalog.models[0]!,
+      qualityTier: "frontier",
+      supportedTaskTypes: ["chat"],
+    };
+
+    const incompatibleModel: ModelPricing = {
+      provider: "google",
+      model: "code-only",
+      inputPerMillionUsd: 0.1,
+      outputPerMillionUsd: 0.5,
+      sourceUrl: "https://example.com/code-only",
+      verifiedAt: "2026-12-19",
+      qualityTier: "balanced",
+      supportedTaskTypes: ["code"],
+    };
+
+    const routingCatalog: PricingCatalog = {
+      ...catalog,
+      models: [currentPricing, incompatibleModel],
+    };
+
+    const result = recommendModelRoute(
+      workload.lines[0]!,
+      currentPricing,
+      routingCatalog,
+    );
+
+    expect(result.status).toBe("keep_current");
+    if (result.status === "keep_current") {
+      expect(result.currentCostUsd).toBeGreaterThan(0);
+      expect(result.recommendedCostUsd).toBe(result.currentCostUsd);
+    }
   });
 
 });

@@ -3,3 +3,4 @@ export * from "./pricing/types.js";
 export * from "./cost-engine/types.js";
 export * from "./cost-engine/index.js";
 export * from "./cost-engine/combined-optimizer.js";
+export * from "./cost-engine/routing.js";
