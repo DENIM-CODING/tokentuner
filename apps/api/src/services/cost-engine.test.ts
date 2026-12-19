@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateBaselineCost,
+  calculateBatchEstimate,
+  calculateCachingEstimate,
+  findCheapestCompatibleModel,
+  type ModelPricing,
   type PricingCatalog,
   type Workload,
 } from "@tokentuner/shared";
@@ -95,4 +99,130 @@ describe("calculateBaselineCost", () => {
     expect(result.lines).toHaveLength(2);
     expect(result.total.totalCostUsd).toBe(1050);
   });
+
+  it("calculates prompt caching savings correctly", () => {
+    const pricing = {
+      ...catalog.models[0],
+      cachedInputPerMillionUsd: 0.5,
+    };
+
+    const result = calculateCachingEstimate(
+      workload.lines[0],
+      pricing,
+    );
+
+    expect(result.cachedInputTokens).toBe(60_000_000);
+    expect(result.standardInputTokens).toBe(90_000_000);
+    expect(result.inputCostUsd).toBe(210);
+    expect(result.outputCostUsd).toBe(400);
+    expect(result.savingsUsd).toBe(90);
+  });
+
+  it("does not claim caching savings when unsupported", () => {
+    const result = calculateCachingEstimate(
+      workload.lines[0],
+      catalog.models[0],
+    );
+
+    expect(result.cachedInputTokens).toBe(0);
+    expect(result.savingsUsd).toBe(0);
+    expect(result.totalCostUsd).toBe(700);
+  });
+
+  it("calculates batch processing savings correctly", () => {
+    const pricing = {
+      ...catalog.models[0],
+      batchInputPerMillionUsd: 1,
+      batchOutputPerMillionUsd: 4,
+    };
+
+    const result = calculateBatchEstimate(
+      workload.lines[0],
+      pricing,
+    );
+
+    expect(result.batchInputTokens).toBe(30_000_000);
+    expect(result.standardInputTokens).toBe(120_000_000);
+    expect(result.batchOutputTokens).toBe(10_000_000);
+    expect(result.standardOutputTokens).toBe(40_000_000);
+
+    expect(result.inputCostUsd).toBe(270);
+    expect(result.outputCostUsd).toBe(360);
+    expect(result.totalCostUsd).toBe(630);
+    expect(result.savingsUsd).toBe(70);
+  });
+
+  it("does not claim batch savings when unsupported", () => {
+    const result = calculateBatchEstimate(
+      workload.lines[0],
+      catalog.models[0],
+    );
+
+    expect(result.batchInputTokens).toBe(0);
+    expect(result.batchOutputTokens).toBe(0);
+    expect(result.savingsUsd).toBe(0);
+    expect(result.totalCostUsd).toBe(700);
+  });
+
+  it("selects the cheapest compatible model", () => {
+    const currentPricing: ModelPricing = {
+      ...catalog.models[0],
+      qualityTier: "frontier",
+      supportedTaskTypes: ["chat"],
+    };
+
+    const cheaperModel: ModelPricing = {
+      ...catalog.models[0],
+      model: "cheaper-model",
+      inputPerMillionUsd: 1,
+      outputPerMillionUsd: 4,
+      qualityTier: "balanced",
+      supportedTaskTypes: ["chat"],
+    };
+
+    const testCatalog: PricingCatalog = {
+      ...catalog,
+      models: [currentPricing, cheaperModel],
+    };
+
+    const result = findCheapestCompatibleModel(
+      workload.lines[0],
+      currentPricing,
+      testCatalog,
+    );
+
+    expect(result?.recommendedModel).toBe("cheaper-model");
+    expect(result?.baselineCostUsd).toBe(700);
+    expect(result?.optimizedCostUsd).toBe(350);
+    expect(result?.savingsUsd).toBe(350);
+  });
+
+  it("rejects models below the required quality tier", () => {
+    const currentPricing: ModelPricing = {
+      ...catalog.models[0],
+      qualityTier: "frontier",
+      supportedTaskTypes: ["chat"],
+    };
+
+    const budgetModel: ModelPricing = {
+      ...catalog.models[0],
+      model: "budget-model",
+      inputPerMillionUsd: 0.5,
+      outputPerMillionUsd: 1,
+      qualityTier: "budget",
+      supportedTaskTypes: ["chat"],
+    };
+
+    const result = findCheapestCompatibleModel(
+      workload.lines[0],
+      currentPricing,
+      {
+        ...catalog,
+        models: [currentPricing, budgetModel],
+      },
+    );
+
+    expect(result).toBeNull();
+  });
+
 });

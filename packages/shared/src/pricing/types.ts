@@ -17,6 +17,9 @@ export type ModelPricing = {
   // Pricing provenance.
   sourceUrl: string;
   verifiedAt: string;
+
+  qualityTier?: "frontier" | "balanced" | "budget";
+  supportedTaskTypes?: WorkloadLine["taskType"][];
 };
 
 export type PricingCatalog = {
