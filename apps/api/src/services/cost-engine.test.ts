@@ -8,6 +8,7 @@ import {
   type PricingCatalog,
   type Workload,
 } from "@tokentuner/shared";
+import { calculateCombinedOptimization } from "@tokentuner/shared";
 
 const workload: Workload = {
   lines: [
@@ -223,6 +224,51 @@ describe("calculateBaselineCost", () => {
     );
 
     expect(result).toBeNull();
+  });
+
+  it("combines caching and batch savings without double-counting", () => {
+    const line = workload.lines[0];
+
+    const pricing: ModelPricing = {
+      ...catalog.models[0],
+      cachedInputPerMillionUsd: 0.5,
+      batchInputPerMillionUsd: 1,
+      batchOutputPerMillionUsd: 4,
+    };
+
+    const result = calculateCombinedOptimization(line, pricing);
+
+    expect(result.batchShareApplied).toBe(0.2);
+    expect(result.cachingShareApplied).toBeCloseTo(0.32);
+    expect(result.optimizedCostUsd).toBeLessThan(result.baselineCostUsd);
+    expect(result.totalSavingsUsd).toBeCloseTo(
+      result.batchSavingsUsd + result.cachingSavingsUsd,
+    );
+  });
+
+  it("does not apply unsupported caching or batch pricing", () => {
+    const result = calculateCombinedOptimization(
+      workload.lines[0],
+      catalog.models[0],
+    );
+
+    expect(result.batchShareApplied).toBe(0);
+    expect(result.cachingShareApplied).toBe(0);
+    expect(result.totalSavingsUsd).toBe(0);
+  });
+
+  it("calculates Meterline commitment as a separate 20% list-price option", () => {
+    const result = calculateCombinedOptimization(
+      workload.lines[0],
+      catalog.models[0],
+    );
+
+    expect(result.meterlineCostUsd).toBeCloseTo(
+      result.baselineCostUsd * 0.8,
+    );
+    expect(result.meterlineSavingsUsd).toBeCloseTo(
+      result.baselineCostUsd * 0.2,
+    );
   });
 
 });
