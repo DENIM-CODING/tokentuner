@@ -21,6 +21,10 @@ type OptimizationResult = {
     baselineCostUsd: number;
     optimizedCostUsd: number;
     totalSavingsUsd: number;
+    batchSavingsUsd: number;
+    cachingSavingsUsd: number;
+    batchShareApplied: number;
+    cachingShareApplied: number;
     meterlineCostUsd: number;
     meterlineSavingsUsd: number;
   }[];
@@ -28,6 +32,8 @@ type OptimizationResult = {
     baselineCostUsd: number;
     optimizedCostUsd: number;
     totalSavingsUsd: number;
+    batchSavingsUsd: number;
+    cachingSavingsUsd: number;
     meterlineCostUsd: number;
     meterlineSavingsUsd: number;
   };
@@ -72,6 +78,27 @@ function WorkloadPage() {
   const [description, setDescription] = useState("");
   const [intakeLoading, setIntakeLoading] = useState(false);
   const [assumptions, setAssumptions] = useState<string[]>([]);
+
+  const savingsPercentage =
+    result && result.totals.baselineCostUsd > 0
+      ? (result.totals.totalSavingsUsd /
+          result.totals.baselineCostUsd) *
+        100
+      : 0;
+
+  const batchPercentage =
+    result && result.totals.totalSavingsUsd > 0
+      ? (result.totals.batchSavingsUsd /
+          result.totals.totalSavingsUsd) *
+        100
+      : 0;
+
+  const cachingPercentage =
+    result && result.totals.totalSavingsUsd > 0
+      ? (result.totals.cachingSavingsUsd /
+          result.totals.totalSavingsUsd) *
+        100
+      : 0;
 
   useEffect(() => {
     localStorage.setItem("tokentuner-workloads", JSON.stringify(lines));
@@ -445,47 +472,223 @@ function WorkloadPage() {
         )}
 
         {result && (
-          <section className="mt-10 rounded-xl border border-border bg-card p-6">
-            <p className="text-sm font-medium text-primary">
-              OPTIMIZATION RESULTS
-            </p>
-            <h2 className="mt-2 text-2xl font-bold">
-              Your potential monthly savings
-            </h2>
+          <section className="mt-12 space-y-6">
+            {/* Dashboard heading */}
+            <div>
+              <p className="text-sm font-semibold tracking-wider text-primary">
+                OPTIMIZATION REPORT
+              </p>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+                Your potential monthly savings
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Based on {lines.length} workload{lines.length !== 1 ? "s" : ""} and
+                the current pricing catalogue.
+              </p>
+            </div>
 
-            <div className="mt-6 grid gap-4 sm:grid-cols-3">
-              <div>
-                <p className="text-sm text-muted-foreground">Baseline</p>
-                <p className="text-2xl font-bold">
+            {/* KPI cards */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-xl border border-border bg-card p-5">
+                <p className="text-sm text-muted-foreground">Current monthly cost</p>
+                <p className="mt-2 text-2xl font-bold">
                   {money(result.totals.baselineCostUsd)}
                 </p>
+                <p className="mt-1 text-xs text-muted-foreground">Baseline estimate</p>
               </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Optimized</p>
-                <p className="text-2xl font-bold">
+
+              <div className="rounded-xl border border-border bg-card p-5">
+                <p className="text-sm text-muted-foreground">Optimized monthly cost</p>
+                <p className="mt-2 text-2xl font-bold">
                   {money(result.totals.optimizedCostUsd)}
                 </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  After provider optimizations
+                </p>
               </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Estimated savings</p>
-                <p className="text-2xl font-bold text-primary">
+
+              <div className="rounded-xl border border-border bg-card p-5">
+                <p className="text-sm text-muted-foreground">Monthly savings</p>
+                <p className="mt-2 text-2xl font-bold text-primary">
                   {money(result.totals.totalSavingsUsd)}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {savingsPercentage.toFixed(1)}% reduction
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-border bg-card p-5">
+                <p className="text-sm text-muted-foreground">Annual savings</p>
+                <p className="mt-2 text-2xl font-bold">
+                  {money(result.totals.totalSavingsUsd * 12)}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Projected at current usage
                 </p>
               </div>
             </div>
 
-            <div className="mt-6 border-t border-border pt-5">
-              <h3 className="font-semibold">Meterline alternative</h3>
+            {/* Savings breakdown */}
+            <div className="rounded-xl border border-border bg-card p-6">
+              <h3 className="text-lg font-semibold">Where your savings come from</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Estimated cost with 20% committed-capacity discount:
+                Breakdown of savings from the supported optimization strategies.
               </p>
-              <p className="mt-2 text-xl font-bold">
-                {money(result.totals.meterlineCostUsd)}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                Savings: {money(result.totals.meterlineSavingsUsd)}
-              </p>
+
+              <div className="mt-6 space-y-5">
+                <div>
+                  <div className="mb-2 flex justify-between gap-3 text-sm">
+                    <span className="font-medium">Batch processing</span>
+                    <span className="font-semibold">
+                      {money(result.totals.batchSavingsUsd)}
+                    </span>
+                  </div>
+                  <div className="h-3 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary"
+                      style={{ width: `${Math.min(100, batchPercentage)}%` }}
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {batchPercentage.toFixed(1)}% of total savings
+                  </p>
+                </div>
+
+                <div>
+                  <div className="mb-2 flex justify-between gap-3 text-sm">
+                    <span className="font-medium">Prompt caching</span>
+                    <span className="font-semibold">
+                      {money(result.totals.cachingSavingsUsd)}
+                    </span>
+                  </div>
+                  <div className="h-3 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary/50"
+                      style={{ width: `${Math.min(100, cachingPercentage)}%` }}
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {cachingPercentage.toFixed(1)}% of total savings
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-6 flex justify-between border-t border-border pt-4 text-sm">
+                <span className="font-medium">Total optimization savings</span>
+                <span className="font-bold text-primary">
+                  {money(result.totals.totalSavingsUsd)}
+                </span>
+              </div>
             </div>
+
+            {/* Provider vs Meterline */}
+            <div className="rounded-xl border border-border bg-card p-6">
+              <h3 className="text-lg font-semibold">Compare your pricing options</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Meterline's committed-capacity estimate is shown as a separate
+                alternative, not stacked on top of provider optimizations.
+              </p>
+
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <div className="rounded-lg border border-border p-4">
+                  <p className="text-sm text-muted-foreground">
+                    Optimized provider pricing
+                  </p>
+                  <p className="mt-2 text-2xl font-bold">
+                    {money(result.totals.optimizedCostUsd)}
+                  </p>
+                  <p className="mt-1 text-sm text-primary">
+                    Save {money(result.totals.totalSavingsUsd)}
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-primary/40 bg-primary/5 p-4">
+                  <p className="text-sm text-muted-foreground">
+                    Meterline alternative
+                  </p>
+                  <p className="mt-2 text-2xl font-bold">
+                    {money(result.totals.meterlineCostUsd)}
+                  </p>
+                  <p className="mt-1 text-sm text-primary">
+                    Save {money(result.totals.meterlineSavingsUsd)} (20%)
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Individual workload breakdown */}
+            <div className="rounded-xl border border-border bg-card p-6">
+              <h3 className="text-lg font-semibold">Workload breakdown</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                See how each workload contributes to your estimated savings.
+              </p>
+
+              <div className="mt-5 space-y-4">
+                {result.estimates.map((estimate, index) => (
+                  <div
+                    key={index}
+                    className="rounded-lg border border-border p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="font-semibold">Workload {index + 1}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {lines[index]?.provider} / {lines[index]?.model}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-semibold text-primary">
+                          {money(estimate.totalSavingsUsd)} saved
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {estimate.baselineCostUsd > 0
+                            ? (
+                                (estimate.totalSavingsUsd /
+                                  estimate.baselineCostUsd) *
+                                100
+                              ).toFixed(1)
+                            : "0.0"}
+                          % reduction
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                      <div>
+                        <p className="text-xs text-muted-foreground">Baseline</p>
+                        <p className="mt-1 font-medium">
+                          {money(estimate.baselineCostUsd)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Optimized</p>
+                        <p className="mt-1 font-medium">
+                          {money(estimate.optimizedCostUsd)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Batch savings</p>
+                        <p className="mt-1 font-medium">
+                          {money(estimate.batchSavingsUsd)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Caching savings</p>
+                        <p className="mt-1 font-medium">
+                          {money(estimate.cachingSavingsUsd)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Estimates are based on the pricing catalogue and workload assumptions
+              provided. Actual costs may vary based on provider pricing changes,
+              usage patterns, cache eligibility and batch availability.
+            </p>
           </section>
         )}
       </div>
