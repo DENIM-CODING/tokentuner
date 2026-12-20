@@ -69,6 +69,9 @@ function WorkloadPage() {
   const [result, setResult] = useState<OptimizationResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [description, setDescription] = useState("");
+  const [intakeLoading, setIntakeLoading] = useState(false);
+  const [assumptions, setAssumptions] = useState<string[]>([]);
 
   useEffect(() => {
     localStorage.setItem("tokentuner-workloads", JSON.stringify(lines));
@@ -95,6 +98,47 @@ function WorkloadPage() {
   function removeLine(index: number) {
     setLines((current) => current.filter((_, i) => i !== index));
     setResult(null);
+  }
+
+  async function generateWorkload() {
+    setIntakeLoading(true);
+    setError("");
+    setAssumptions([]);
+  
+    try {
+      const apiUrl =
+        import.meta.env.VITE_API_URL ?? "http://localhost:5001";
+  
+      const response = await fetch(`${apiUrl}/api/v1/intake`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ description }),
+      });
+  
+      const payload = await response.json();
+  
+      if (!response.ok || !payload.success) {
+        throw new Error(payload.message ?? "AI extraction failed");
+      }
+  
+      const extractedLines = payload.data.lines as WorkloadLine[];
+  
+      // Normalize model names to match the pricing catalogue.
+      const normalizedLines = extractedLines.map((line) => ({
+        ...line,
+        model: line.model.toLowerCase().replace(/\s+/g, "-"),
+      }));
+  
+      setLines(normalizedLines);
+      setAssumptions(payload.data.assumptions ?? []);
+      setResult(null);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "AI extraction failed",
+      );
+    } finally {
+      setIntakeLoading(false);
+    }
   }
 
   async function optimize() {
@@ -150,6 +194,57 @@ function WorkloadPage() {
             prompt caching, batch processing and better pricing options.
           </p>
         </header>
+
+        <section className="mb-10 rounded-xl border border-border bg-card p-6 shadow-sm">
+          <div className="mb-4">
+            <p className="text-sm font-medium text-primary">
+              AI-POWERED INTAKE
+            </p>
+            <h2 className="mt-1 text-xl font-semibold">
+              Describe your LLM workload
+            </h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Explain how your application uses AI. We'll extract the workload
+              details for you to review and edit.
+            </p>
+          </div>
+
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            maxLength={3000}
+            rows={4}
+            placeholder="Example: We use OpenAI GPT-6.1 Terra for customer support. We handle around 100,000 requests every month..."
+            className={`${fieldClass} resize-y`}
+          />
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-muted-foreground">
+              {description.length}/3000 characters
+            </span>
+
+            <button
+              onClick={generateWorkload}
+              disabled={intakeLoading || description.trim().length < 10}
+              className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {intakeLoading ? "Extracting workload..." : "Generate workload"}
+            </button>
+          </div>
+
+          {assumptions.length > 0 && (
+            <div className="mt-5 rounded-lg border border-border bg-muted/50 p-4">
+              <h3 className="mb-2 text-sm font-semibold">
+                AI assumptions — please review
+              </h3>
+              <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                {assumptions.map((assumption, index) => (
+                  <li key={index}>{assumption}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
 
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-xl font-semibold">Your workloads</h2>
