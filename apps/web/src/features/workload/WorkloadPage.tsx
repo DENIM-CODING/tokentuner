@@ -1,0 +1,401 @@
+
+import { useEffect, useState } from "react";
+
+type Provider = "openai" | "anthropic" | "deepseek";
+
+type WorkloadLine = {
+  provider: Provider;
+  model: string;
+  monthlyRequests: number;
+  avgInputTokens: number;
+  avgOutputTokens: number;
+  taskType: string;
+  qualityRequirement: "frontier" | "balanced" | "budget";
+  repeatedPrefixShare: number;
+  batchEligibleShare: number;
+};
+
+type OptimizationResult = {
+  currency: string;
+  estimates: {
+    baselineCostUsd: number;
+    optimizedCostUsd: number;
+    totalSavingsUsd: number;
+    meterlineCostUsd: number;
+    meterlineSavingsUsd: number;
+  }[];
+  totals: {
+    baselineCostUsd: number;
+    optimizedCostUsd: number;
+    totalSavingsUsd: number;
+    meterlineCostUsd: number;
+    meterlineSavingsUsd: number;
+  };
+};
+
+const models: Record<Provider, string[]> = {
+  openai: ["gpt-6.1-terra", "gpt-6-luna"],
+  anthropic: ["claude-sonnet-5-5"],
+  deepseek: ["deepseek-flash", "deepseek-v4-pro"],
+};
+
+const createLine = (): WorkloadLine => ({
+  provider: "openai",
+  model: "gpt-6.1-terra",
+  monthlyRequests: 100000,
+  avgInputTokens: 1500,
+  avgOutputTokens: 500,
+  taskType: "chat",
+  qualityRequirement: "balanced",
+  repeatedPrefixShare: 0.4,
+  batchEligibleShare: 0.2,
+});
+
+const initialLines = (): WorkloadLine[] => {
+  try {
+    const saved = localStorage.getItem("tokentuner-workloads");
+    if (saved) return JSON.parse(saved);
+  } catch {
+    // Fall back to a fresh workload.
+  }
+  return [createLine()];
+};
+
+const fieldClass =
+  "mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary";
+
+function WorkloadPage() {
+  const [lines, setLines] = useState<WorkloadLine[]>(initialLines);
+  const [result, setResult] = useState<OptimizationResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    localStorage.setItem("tokentuner-workloads", JSON.stringify(lines));
+  }, [lines]);
+
+  function updateLine<K extends keyof WorkloadLine>(
+    index: number,
+    key: K,
+    value: WorkloadLine[K],
+  ) {
+    setLines((current) =>
+      current.map((line, i) =>
+        i === index ? { ...line, [key]: value } : line,
+      ),
+    );
+    setResult(null);
+  }
+
+  function addLine() {
+    setLines((current) => [...current, createLine()]);
+    setResult(null);
+  }
+
+  function removeLine(index: number) {
+    setLines((current) => current.filter((_, i) => i !== index));
+    setResult(null);
+  }
+
+  async function optimize() {
+    setLoading(true);
+    setError("");
+    setResult(null);
+
+    try {
+      const apiUrl =
+        import.meta.env.VITE_API_URL ?? "http://localhost:5001";
+
+      const response = await fetch(`${apiUrl}/api/v1/optimize`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lines }),
+      });
+
+      const payload = await response.json();
+
+      if (!response.ok || !payload.success) {
+        throw new Error(payload.message ?? "Optimization failed");
+      }
+
+      setResult(payload.data);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Something went wrong",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const money = (value: number) =>
+    new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 2,
+    }).format(value);
+
+  return (
+    <main className="min-h-screen bg-background text-foreground">
+      <div className="mx-auto max-w-5xl px-5 py-12">
+        <header className="mb-10">
+          <p className="mb-2 text-sm font-medium text-primary">
+            LLM COST OPTIMIZER
+          </p>
+          <h1 className="text-4xl font-bold tracking-tight">
+            Understand and optimize your LLM spend.
+          </h1>
+          <p className="mt-3 max-w-2xl text-muted-foreground">
+            Add your AI workloads to discover potential savings through
+            prompt caching, batch processing and better pricing options.
+          </p>
+        </header>
+
+        <div className="mb-6 flex items-center justify-between">
+          <h2 className="text-xl font-semibold">Your workloads</h2>
+          <button
+            onClick={addLine}
+            className="rounded-lg border border-input px-4 py-2 text-sm font-medium hover:bg-muted"
+          >
+            + Add workload
+          </button>
+        </div>
+
+        <div className="space-y-6">
+          {lines.map((line, index) => (
+            <section
+              key={index}
+              className="rounded-xl border border-border bg-card p-5 shadow-sm"
+            >
+              <div className="mb-5 flex items-center justify-between">
+                <h3 className="font-semibold">Workload {index + 1}</h3>
+                {lines.length > 1 && (
+                  <button
+                    onClick={() => removeLine(index)}
+                    className="text-sm text-destructive hover:underline"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <label className="text-sm font-medium">
+                  Provider
+                  <select
+                    className={fieldClass}
+                    value={line.provider}
+                    onChange={(e) => {
+                      const provider = e.target.value as Provider;
+                      updateLine(index, "provider", provider);
+                      updateLine(index, "model", models[provider][0]);
+                    }}
+                  >
+                    <option value="openai">OpenAI</option>
+                    <option value="anthropic">Anthropic</option>
+                    <option value="deepseek">DeepSeek</option>
+                  </select>
+                </label>
+
+                <label className="text-sm font-medium">
+                  Model
+                  <select
+                    className={fieldClass}
+                    value={line.model}
+                    onChange={(e) =>
+                      updateLine(index, "model", e.target.value)
+                    }
+                  >
+                    {models[line.provider].map((model) => (
+                      <option key={model} value={model}>
+                        {model}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="text-sm font-medium">
+                  Monthly requests
+                  <input
+                    className={fieldClass}
+                    type="number"
+                    min="1"
+                    value={line.monthlyRequests}
+                    onChange={(e) =>
+                      updateLine(index, "monthlyRequests", Number(e.target.value))
+                    }
+                  />
+                </label>
+
+                <label className="text-sm font-medium">
+                  Average input tokens
+                  <input
+                    className={fieldClass}
+                    type="number"
+                    min="0"
+                    value={line.avgInputTokens}
+                    onChange={(e) =>
+                      updateLine(index, "avgInputTokens", Number(e.target.value))
+                    }
+                  />
+                </label>
+
+                <label className="text-sm font-medium">
+                  Average output tokens
+                  <input
+                    className={fieldClass}
+                    type="number"
+                    min="0"
+                    value={line.avgOutputTokens}
+                    onChange={(e) =>
+                      updateLine(index, "avgOutputTokens", Number(e.target.value))
+                    }
+                  />
+                </label>
+
+                <label className="text-sm font-medium">
+                  Task type
+                  <select
+                    className={fieldClass}
+                    value={line.taskType}
+                    onChange={(e) =>
+                      updateLine(index, "taskType", e.target.value)
+                    }
+                  >
+                    {[
+                      "chat",
+                      "code",
+                      "summarization",
+                      "classification",
+                      "extraction",
+                      "reasoning",
+                      "other",
+                    ].map((task) => (
+                      <option key={task} value={task}>
+                        {task}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="text-sm font-medium">
+                  Quality requirement
+                  <select
+                    className={fieldClass}
+                    value={line.qualityRequirement}
+                    onChange={(e) =>
+                      updateLine(
+                        index,
+                        "qualityRequirement",
+                        e.target.value as WorkloadLine["qualityRequirement"],
+                      )
+                    }
+                  >
+                    <option value="frontier">Frontier</option>
+                    <option value="balanced">Balanced</option>
+                    <option value="budget">Budget</option>
+                  </select>
+                </label>
+
+                <label className="text-sm font-medium">
+                  Repeated prefix share (%)
+                  <input
+                    className={fieldClass}
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={line.repeatedPrefixShare * 100}
+                    onChange={(e) =>
+                      updateLine(
+                        index,
+                        "repeatedPrefixShare",
+                        Number(e.target.value) / 100,
+                      )
+                    }
+                  />
+                </label>
+
+                <label className="text-sm font-medium">
+                  Batch eligible share (%)
+                  <input
+                    className={fieldClass}
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={line.batchEligibleShare * 100}
+                    onChange={(e) =>
+                      updateLine(
+                        index,
+                        "batchEligibleShare",
+                        Number(e.target.value) / 100,
+                      )
+                    }
+                  />
+                </label>
+              </div>
+            </section>
+          ))}
+        </div>
+
+        <button
+          onClick={optimize}
+          disabled={loading}
+          className="mt-8 w-full rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50 sm:w-auto"
+        >
+          {loading ? "Analyzing workloads..." : "Analyze and optimize"}
+        </button>
+
+        {error && (
+          <p className="mt-4 text-sm text-destructive">{error}</p>
+        )}
+
+        {result && (
+          <section className="mt-10 rounded-xl border border-border bg-card p-6">
+            <p className="text-sm font-medium text-primary">
+              OPTIMIZATION RESULTS
+            </p>
+            <h2 className="mt-2 text-2xl font-bold">
+              Your potential monthly savings
+            </h2>
+
+            <div className="mt-6 grid gap-4 sm:grid-cols-3">
+              <div>
+                <p className="text-sm text-muted-foreground">Baseline</p>
+                <p className="text-2xl font-bold">
+                  {money(result.totals.baselineCostUsd)}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Optimized</p>
+                <p className="text-2xl font-bold">
+                  {money(result.totals.optimizedCostUsd)}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Estimated savings</p>
+                <p className="text-2xl font-bold text-primary">
+                  {money(result.totals.totalSavingsUsd)}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 border-t border-border pt-5">
+              <h3 className="font-semibold">Meterline alternative</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Estimated cost with 20% committed-capacity discount:
+              </p>
+              <p className="mt-2 text-xl font-bold">
+                {money(result.totals.meterlineCostUsd)}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Savings: {money(result.totals.meterlineSavingsUsd)}
+              </p>
+            </div>
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}
+
+export default WorkloadPage;
