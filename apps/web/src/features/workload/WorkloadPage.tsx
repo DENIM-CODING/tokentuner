@@ -199,7 +199,10 @@ function WorkloadPage() {
   async function shareReport() {
     if (!result?.reportId) return;
   
-    const reportUrl = `${window.location.origin}/report/${result.reportId}`;
+    const apiUrl =
+      import.meta.env.VITE_API_URL ?? "http://localhost:5001";
+  
+    const reportUrl = `${apiUrl}/api/v1/reports/share/${result.reportId}`;
   
     try {
       await navigator.clipboard.writeText(reportUrl);
