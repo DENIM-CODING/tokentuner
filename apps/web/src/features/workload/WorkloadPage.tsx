@@ -39,6 +39,13 @@ type OptimizationResult = {
   };
 };
 
+type LeadForm = {
+  email: string;
+  company: string;
+  role: string;
+  monthlySpendBand: string;
+};
+
 const models: Record<Provider, string[]> = {
   openai: ["gpt-6.1-terra", "gpt-6-luna"],
   anthropic: ["claude-sonnet-5-5"],
@@ -78,6 +85,15 @@ function WorkloadPage() {
   const [description, setDescription] = useState("");
   const [intakeLoading, setIntakeLoading] = useState(false);
   const [assumptions, setAssumptions] = useState<string[]>([]);
+  const [lead, setLead] = useState<LeadForm>({
+    email: "",
+    company: "",
+    role: "",
+    monthlySpendBand: "",
+  });
+  const [leadLoading, setLeadLoading] = useState(false);
+  const [leadMessage, setLeadMessage] = useState("");
+  const [leadError, setLeadError] = useState("");
 
   const savingsPercentage =
     result && result.totals.baselineCostUsd > 0
@@ -131,31 +147,31 @@ function WorkloadPage() {
     setIntakeLoading(true);
     setError("");
     setAssumptions([]);
-  
+
     try {
       const apiUrl =
         import.meta.env.VITE_API_URL ?? "http://localhost:5001";
-  
+
       const response = await fetch(`${apiUrl}/api/v1/intake`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ description }),
       });
-  
+
       const payload = await response.json();
-  
+
       if (!response.ok || !payload.success) {
         throw new Error(payload.message ?? "AI extraction failed");
       }
-  
+
       const extractedLines = payload.data.lines as WorkloadLine[];
-  
+
       // Normalize model names to match the pricing catalogue.
       const normalizedLines = extractedLines.map((line) => ({
         ...line,
         model: line.model.toLowerCase().replace(/\s+/g, "-"),
       }));
-  
+
       setLines(normalizedLines);
       setAssumptions(payload.data.assumptions ?? []);
       setResult(null);
@@ -205,6 +221,54 @@ function WorkloadPage() {
       currency: "USD",
       maximumFractionDigits: 2,
     }).format(value);
+
+    async function submitLead(e: React.FormEvent<HTMLFormElement>) {
+      e.preventDefault();
+
+      setLeadLoading(true);
+      setLeadError("");
+      setLeadMessage("");
+
+      try {
+        const response = await fetch(
+          `${import.meta.env.VITE_API_URL ?? "http://localhost:5001"}/api/v1/leads`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              email: lead.email,
+              company: lead.company || undefined,
+              role: lead.role || undefined,
+              monthlySpendBand: lead.monthlySpendBand || undefined,
+            }),
+          },
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message ?? "Unable to submit your details.");
+        }
+
+        setLeadMessage("Thanks! Your details have been submitted successfully.");
+        setLead({
+          email: "",
+          company: "",
+          role: "",
+          monthlySpendBand: "",
+        });
+      } catch (error) {
+        setLeadError(
+          error instanceof Error
+            ? error.message
+            : "Something went wrong. Please try again.",
+        );
+      } finally {
+        setLeadLoading(false);
+      }
+    }
 
   return (
     <main className="min-h-screen bg-background text-foreground">
@@ -615,6 +679,104 @@ function WorkloadPage() {
                 </div>
               </div>
             </div>
+
+
+            {/* Optional lead capture */}
+            <div className="rounded-xl border border-border bg-card p-6">
+              <h3 className="text-lg font-semibold">
+                Explore Meterline for your workload
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Interested in the committed-capacity pricing alternative?
+                Leave your details and our team can follow up.
+              </p>
+
+              <form onSubmit={submitLead} className="mt-5 space-y-4">
+                <div>
+                  <label className="text-sm font-medium">Work email *</label>
+                  <input
+                    type="email"
+                    required
+                    maxLength={254}
+                    value={lead.email}
+                    onChange={(e) =>
+                      setLead({ ...lead, email: e.target.value })
+                    }
+                    placeholder="you@company.com"
+                    className={fieldClass}
+                  />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="text-sm font-medium">Company</label>
+                    <input
+                      value={lead.company}
+                      maxLength={120}
+                      onChange={(e) =>
+                        setLead({ ...lead, company: e.target.value })
+                      }
+                      placeholder="Company name"
+                      className={fieldClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium">Role</label>
+                    <input
+                      value={lead.role}
+                      maxLength={100}
+                      onChange={(e) =>
+                        setLead({ ...lead, role: e.target.value })
+                      }
+                      placeholder="e.g. Engineering Lead"
+                      className={fieldClass}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium">
+                    Monthly LLM spend
+                  </label>
+                  <select
+                    value={lead.monthlySpendBand}
+                    onChange={(e) =>
+                      setLead({ ...lead, monthlySpendBand: e.target.value })
+                    }
+                    className={fieldClass}
+                  >
+                    <option value="">Prefer not to say</option>
+                    <option value="under_50">Under $50</option>
+                    <option value="50_250">$50–$250</option>
+                    <option value="250_1000">$250–$1,000</option>
+                    <option value="1000_5000">$1,000–$5,000</option>
+                    <option value="5000_plus">$5,000+</option>
+                  </select>
+                </div>
+
+                {leadError && (
+                  <p className="text-sm text-destructive">{leadError}</p>
+                )}
+
+                {leadMessage && (
+                  <p className="text-sm text-primary">{leadMessage}</p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={leadLoading}
+                  className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {leadLoading ? "Submitting..." : "Request a Meterline consultation"}
+                </button>
+
+                <p className="text-xs text-muted-foreground">
+                  Your details will only be used to respond to your enquiry.
+                </p>
+              </form>
+            </div>
+
 
             {/* Individual workload breakdown */}
             <div className="rounded-xl border border-border bg-card p-6">

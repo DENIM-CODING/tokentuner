@@ -5,3 +5,4 @@ export * from "./cost-engine/index.js";
 export * from "./cost-engine/combined-optimizer.js";
 export * from "./cost-engine/routing.js";
 export * from "./pricing/catalog.js";
+export * from "./schemas/lead.schema.js";
