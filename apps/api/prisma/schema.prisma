@@ -20,3 +20,12 @@ model Lead {
   @@index([email])
   @@index([createdAt])
 }
+
+model DailyLlmUsage {
+  date          String   @id // UTC date: YYYY-MM-DD
+  spentUsd      Decimal  @default(0) @db.Decimal(12, 6)
+  reservedUsd   Decimal  @default(0) @db.Decimal(12, 6)
+  reservationId String?  @unique
+  reservedAt    DateTime?
+  updatedAt     DateTime @updatedAt
+}

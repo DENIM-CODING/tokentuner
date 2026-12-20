@@ -1,4 +1,9 @@
 import { pricingCatalog, workloadSchema } from "@tokentuner/shared";
+import {
+  reserveDailyBudget,
+  settleDailyBudget,
+  releaseDailyBudget,
+} from "./llm-budget.service.js";
 
 const SYSTEM_PROMPT = `
 You are TokenTuner's workload extraction assistant.
@@ -68,6 +73,12 @@ export async function extractWorkload(
     throw new Error("AI intake is not configured");
   }
 
+  const reservation = await reserveDailyBudget();
+
+  if (!reservation) {
+    throw new Error("Daily AI budget exhausted or another request is in progress");
+  }
+
   const response = await fetch(
     "https://openrouter.ai/api/v1/chat/completions",
     {
@@ -95,10 +106,24 @@ export async function extractWorkload(
   );
 
   if (!response.ok) {
+    await releaseDailyBudget(reservation);
     throw new Error(`AI provider request failed (${response.status})`);
   }
-
+  
   const payload = await response.json();
+  
+  const actualCost = payload.usage?.cost;
+  
+  if (
+    typeof actualCost !== "number" ||
+    !Number.isFinite(actualCost) ||
+    actualCost < 0
+  ) {
+    // Keep the reservation: the provider may have charged us.
+    throw new Error("AI provider did not report a reliable request cost");
+  }
+  
+  await settleDailyBudget(reservation, actualCost);
 
   const message = payload.choices?.[0]?.message;
   const content = message?.content;
