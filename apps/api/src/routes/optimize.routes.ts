@@ -4,22 +4,24 @@ import {
   pricingCatalog,
   calculateCombinedOptimization,
 } from "@tokentuner/shared";
+import { Prisma } from "../generated/prisma/client.js";
+import { prisma } from "../lib/prisma.js";
 
 const router: ExpressRouter = Router();
 
-router.post("/", (req, res) => {
-  const result = workloadSchema.safeParse(req.body);
+router.post("/", async (req, res) => {
+  const parsed = workloadSchema.safeParse(req.body);
 
-  if (!result.success) {
+  if (!parsed.success) {
     return res.status(400).json({
       success: false,
       message: "Invalid workload data",
-      errors: result.error.issues,
+      errors: parsed.error.issues,
     });
   }
 
   try {
-    const estimates = result.data.lines.map((line) => {
+    const estimates = parsed.data.lines.map((line) => {
       const pricing = pricingCatalog.models.find(
         (model) =>
           model.provider === line.provider &&
@@ -37,20 +39,13 @@ router.post("/", (req, res) => {
 
     const totals = estimates.reduce(
       (acc, estimate) => ({
-        baselineCostUsd:
-          acc.baselineCostUsd + estimate.baselineCostUsd,
-        optimizedCostUsd:
-          acc.optimizedCostUsd + estimate.optimizedCostUsd,
-        totalSavingsUsd:
-          acc.totalSavingsUsd + estimate.totalSavingsUsd,
-        meterlineCostUsd:
-          acc.meterlineCostUsd + estimate.meterlineCostUsd,
-        meterlineSavingsUsd:
-          acc.meterlineSavingsUsd + estimate.meterlineSavingsUsd,
-        batchSavingsUsd:
-          acc.batchSavingsUsd + estimate.batchSavingsUsd,
-        cachingSavingsUsd:
-          acc.cachingSavingsUsd + estimate.cachingSavingsUsd,
+        baselineCostUsd: acc.baselineCostUsd + estimate.baselineCostUsd,
+        optimizedCostUsd: acc.optimizedCostUsd + estimate.optimizedCostUsd,
+        totalSavingsUsd: acc.totalSavingsUsd + estimate.totalSavingsUsd,
+        meterlineCostUsd: acc.meterlineCostUsd + estimate.meterlineCostUsd,
+        meterlineSavingsUsd: acc.meterlineSavingsUsd + estimate.meterlineSavingsUsd,
+        batchSavingsUsd: acc.batchSavingsUsd + estimate.batchSavingsUsd,
+        cachingSavingsUsd: acc.cachingSavingsUsd + estimate.cachingSavingsUsd,
       }),
       {
         baselineCostUsd: 0,
@@ -63,16 +58,31 @@ router.post("/", (req, res) => {
       },
     );
 
+    const reportData = {
+      currency: "USD",
+      estimates,
+      totals,
+    };
+
+    const report = await prisma.report.create({
+      data: {
+        workloads: parsed.data as unknown as Prisma.InputJsonValue,
+        result: reportData as unknown as Prisma.InputJsonValue,
+      },
+      select: { id: true },
+    });
+
     return res.status(200).json({
       success: true,
       data: {
-        currency: "USD",
-        estimates,
-        totals,
+        reportId: report.id,
+        ...reportData,
       },
     });
   } catch (error) {
-    return res.status(422).json({
+    console.error("Optimization failed:", error);
+
+    return res.status(500).json({
       success: false,
       message:
         error instanceof Error

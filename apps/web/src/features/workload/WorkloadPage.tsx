@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 type Provider = "openai" | "anthropic" | "deepseek";
@@ -16,6 +15,7 @@ type WorkloadLine = {
 };
 
 type OptimizationResult = {
+  reportId: string;
   currency: string;
   estimates: {
     baselineCostUsd: number;
@@ -94,6 +94,7 @@ function WorkloadPage() {
   const [leadLoading, setLeadLoading] = useState(false);
   const [leadMessage, setLeadMessage] = useState("");
   const [leadError, setLeadError] = useState("");
+  const [shareMessage, setShareMessage] = useState("");
 
   const savingsPercentage =
     result && result.totals.baselineCostUsd > 0
@@ -181,6 +182,19 @@ function WorkloadPage() {
       );
     } finally {
       setIntakeLoading(false);
+    }
+  }
+
+  async function shareReport() {
+    if (!result?.reportId) return;
+  
+    const reportUrl = `${window.location.origin}/report/${result.reportId}`;
+  
+    try {
+      await navigator.clipboard.writeText(reportUrl);
+      setShareMessage("Report link copied to clipboard!");
+    } catch {
+      setShareMessage("Unable to copy automatically. Copy this link: " + reportUrl);
     }
   }
 
@@ -549,6 +563,18 @@ function WorkloadPage() {
                 Based on {lines.length} workload{lines.length !== 1 ? "s" : ""} and
                 the current pricing catalogue.
               </p>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <button
+                  onClick={shareReport}
+                  className="rounded-lg border border-input px-4 py-2 text-sm font-medium hover:bg-muted"
+                >
+                  Share report
+                </button>
+
+                {shareMessage && (
+                  <p className="text-sm text-muted-foreground">{shareMessage}</p>
+                )}
+              </div>
             </div>
 
             {/* KPI cards */}

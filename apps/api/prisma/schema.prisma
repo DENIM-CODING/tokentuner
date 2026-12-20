@@ -29,3 +29,12 @@ model DailyLlmUsage {
   reservedAt    DateTime?
   updatedAt     DateTime @updatedAt
 }
+
+model Report {
+  id        String   @id @default(uuid())
+  workloads Json
+  result    Json
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

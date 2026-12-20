@@ -6,6 +6,7 @@ import workloadRoutes from "./routes/workload.routes.js";
 import optimizeRoutes from "./routes/optimize.routes.js";
 import intakeRoutes from "./routes/intake.routes.js";
 import leadRoutes from "./routes/lead.routes.js";
+import reportsRoutes from "./routes/reports.routes.js";
 
 const app: express.Express = express();
 
@@ -24,6 +25,7 @@ app.use("/api/v1/workloads", workloadRoutes);
 app.use("/api/v1/optimize", optimizeRoutes);
 app.use("/api/v1/intake", intakeRoutes);
 app.use("/api/v1/leads", leadRoutes);
+app.use("/api/v1/reports", reportsRoutes);
 
 app.get("/api/v1/health", (_req, res) => {
   res.status(200).json({
