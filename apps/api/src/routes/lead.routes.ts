@@ -1,7 +1,7 @@
 import { Router, type Router as ExpressRouter } from "express";
 import { leadSchema } from "@tokentuner/shared";
 import { prisma } from "../lib/prisma.js";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 
 const router: ExpressRouter = Router();
 
