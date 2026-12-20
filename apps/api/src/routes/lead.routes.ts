@@ -2,6 +2,7 @@ import { Router, type Router as ExpressRouter } from "express";
 import { leadSchema } from "@tokentuner/shared";
 import { prisma } from "../lib/prisma.js";
 import { rateLimit } from "express-rate-limit";
+import { sendLeadConfirmation } from "../services/email.service.js";
 
 const router: ExpressRouter = Router();
 
@@ -37,6 +38,10 @@ router.post("/", leadLimiter, async (req, res) => {
         id: true,
         createdAt: true,
       },
+    });
+
+    await sendLeadConfirmation({
+      email: result.data.email,
     });
 
     return res.status(201).json({

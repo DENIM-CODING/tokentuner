@@ -103,6 +103,17 @@ function WorkloadPage() {
         100
       : 0;
 
+  const annualSavings = result
+    ? result.totals.totalSavingsUsd * 12
+    : 0;
+    
+  const ctaType = 
+    annualSavings >= 1000
+      ? "high"
+      : annualSavings < 50
+        ? "low"
+        : "standard";
+
   const batchPercentage =
     result && result.totals.totalSavingsUsd > 0
       ? (result.totals.batchSavingsUsd /
@@ -707,15 +718,50 @@ function WorkloadPage() {
             </div>
 
 
-            {/* Optional lead capture */}
+            
+            {/* Savings-based conversion CTA */}
             <div className="rounded-xl border border-border bg-card p-6">
-              <h3 className="text-lg font-semibold">
-                Explore Meterline for your workload
-              </h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Interested in the committed-capacity pricing alternative?
-                Leave your details and our team can follow up.
-              </p>
+              {ctaType === "high" ? (
+                <>
+                  <p className="text-sm font-semibold text-primary">
+                    SIGNIFICANT SAVINGS OPPORTUNITY
+                  </p>
+                  <h3 className="mt-2 text-xl font-semibold">
+                    You could save {money(annualSavings)} annually.
+                  </h3>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Your workload shows substantial optimization potential.
+                    Explore Meterline's committed-capacity pricing to see
+                    whether you can unlock even greater savings.
+                  </p>
+                </>
+              ) : ctaType === "low" ? (
+                <>
+                  <p className="text-sm font-semibold text-primary">
+                    YOUR STACK IS ALREADY EFFICIENT
+                  </p>
+                  <h3 className="mt-2 text-xl font-semibold">
+                    No major optimization opportunity right now.
+                  </h3>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Your estimated savings are relatively small. We don't
+                    recommend changing providers just for marginal savings.
+                    You can leave your email to hear about meaningful
+                    pricing improvements.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h3 className="text-lg font-semibold">
+                    Explore additional savings with Meterline
+                  </h3>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Your workload has some optimization potential.
+                    Leave your details if you'd like to explore
+                    committed-capacity pricing.
+                  </p>
+                </>
+              )}
 
               <form onSubmit={submitLead} className="mt-5 space-y-4">
                 <div>
@@ -794,7 +840,13 @@ function WorkloadPage() {
                   disabled={leadLoading}
                   className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {leadLoading ? "Submitting..." : "Request a Meterline consultation"}
+                  {leadLoading
+                    ? "Submitting..."
+                    : ctaType === "low"
+                      ? "Notify me about price drops"
+                      : ctaType === "high"
+                        ? "Explore Meterline savings"
+                        : "Request a Meterline consultation"}
                 </button>
 
                 <p className="text-xs text-muted-foreground">
@@ -802,6 +854,7 @@ function WorkloadPage() {
                 </p>
               </form>
             </div>
+
 
 
             {/* Individual workload breakdown */}
