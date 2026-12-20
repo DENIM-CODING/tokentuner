@@ -47,6 +47,10 @@ router.post("/", (req, res) => {
           acc.meterlineCostUsd + estimate.meterlineCostUsd,
         meterlineSavingsUsd:
           acc.meterlineSavingsUsd + estimate.meterlineSavingsUsd,
+        batchSavingsUsd:
+          acc.batchSavingsUsd + estimate.batchSavingsUsd,
+        cachingSavingsUsd:
+          acc.cachingSavingsUsd + estimate.cachingSavingsUsd,
       }),
       {
         baselineCostUsd: 0,
@@ -54,6 +58,8 @@ router.post("/", (req, res) => {
         totalSavingsUsd: 0,
         meterlineCostUsd: 0,
         meterlineSavingsUsd: 0,
+        batchSavingsUsd: 0,
+        cachingSavingsUsd: 0,
       },
     );
 
