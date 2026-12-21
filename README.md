@@ -12,15 +12,20 @@ TokenTuner is an LLM cost analysis and optimization platform for developers and 
 
 ## Screenshots
 
-Add actual screenshots of the deployed application before submission.
+### Workload Input
+![Workload Input](docs/screenshots/workload-input.png)
 
-| Workload Input | Optimization Results |
-|---|---|
-| ![Workload input](docs/screenshots/workload-input.png) | ![Optimization results](docs/screenshots/results.png) |
+### Optimization Results
+![Optimization Results](docs/screenshots/results.png)
 
-| Shareable Report |
-|---|
-| ![Shareable report](docs/screenshots/shareable-report.png) |
+### Pricing Options
+![Pricing Options](docs/screenshots/pricing-options.png)
+
+### Model Recommendations
+![Model Recommendations](docs/screenshots/recommendations.png)
+
+### Shareable Report
+![Shareable Report](docs/screenshots/shareable-reports.png)
 
 ## Features
 
