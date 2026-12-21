@@ -89,12 +89,21 @@ export async function extractWorkload(
         "X-Title": "TokenTuner",
       },
       body: JSON.stringify({
-        model: process.env.OPENROUTER_MODEL ?? "openrouter/free",
+        model:
+          process.env.OPENROUTER_MODEL ??
+          process.env.OPENROUTER_DEFAULT_MODEL ??
+          "openrouter/free",
+
         provider: {
-            allow_fallbacks: true,
+          allow_fallbacks: true,
         },
+
+        reasoning: {
+          effort: "none",
+        },
+
         temperature: 0,
-        max_tokens: 1500,
+        max_tokens: 2500,
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           { role: "user", content: description },
