@@ -21,14 +21,9 @@ vi.mock("../lib/prisma.js", () => ({
 import app from "../app.js";
 
 describe("POST /api/v1/leads", () => {
-    let requestCounter = 0;
-
-    function postLead() {
-        requestCounter++;
-
-        return request(app)
-        .post("/api/v1/leads")
-    }
+  function postLead() {
+    return request(app).post("/api/v1/leads");
+  }
   beforeEach(() => {
     vi.clearAllMocks();
 
