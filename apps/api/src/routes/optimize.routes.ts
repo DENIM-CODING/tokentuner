@@ -3,9 +3,11 @@ import {
   workloadSchema,
   pricingCatalog,
   calculateCombinedOptimization,
+  recommendModelRoute,
 } from "@tokentuner/shared";
 import { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
+
 
 const router: ExpressRouter = Router();
 
@@ -37,6 +39,22 @@ router.post("/", async (req, res) => {
       return calculateCombinedOptimization(line, pricing);
     });
 
+    const modelRoutingRecommendations = parsed.data.lines.map((line) => {
+      const currentPricing = pricingCatalog.models.find(
+        (model) =>
+          model.provider === line.provider &&
+          model.model === line.model,
+      );
+    
+      if (!currentPricing) {
+        throw new Error(
+          `Pricing unavailable for ${line.provider}/${line.model}`,
+        );
+      }
+    
+      return recommendModelRoute(line, currentPricing, pricingCatalog);
+    });
+
     const totals = estimates.reduce(
       (acc, estimate) => ({
         baselineCostUsd: acc.baselineCostUsd + estimate.baselineCostUsd,
@@ -62,6 +80,7 @@ router.post("/", async (req, res) => {
       currency: "USD",
       estimates,
       totals,
+      modelRoutingRecommendations,
     };
 
     const report = await prisma.report.create({

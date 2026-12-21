@@ -37,6 +37,16 @@ type OptimizationResult = {
     meterlineCostUsd: number;
     meterlineSavingsUsd: number;
   };
+  modelRoutingRecommendations: {
+    status: "optimized" | "keep_current";
+    currentModel: string;
+    recommendedModel: string | null;
+    currentCostUsd: number;
+    recommendedCostUsd: number;
+    savingsUsd: number;
+    savingsPercent: number;
+    reason: string;
+  }[];
 };
 
 type LeadForm = {

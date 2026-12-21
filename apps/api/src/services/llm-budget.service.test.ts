@@ -30,7 +30,9 @@ describe("LLM budget service", () => {
     const reservation = await reserveDailyBudget();
 
     expect(reservation).not.toBeNull();
-    expect(reservation?.date).toBe("2026-12-20");
+    expect(reservation?.date).toBe(
+      new Date().toISOString().slice(0, 10),
+    );
     expect(reservation?.reservationId).toBeTruthy();
     expect(mocks.queryRaw).toHaveBeenCalledOnce();
   });
