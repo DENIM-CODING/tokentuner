@@ -7,7 +7,7 @@ TokenTuner is an LLM cost analysis and optimization platform for developers and 
 - **Application:** https://tokentuner-dun.vercel.app/
 - **Backend API:** https://tokentuner-api.onrender.com/
 - **API Health:** https://tokentuner-api.onrender.com/api/v1/health
-- **Demo video:** To be added.
+- **Demo video:** https://drive.google.com/file/d/1kdkNYMI_uaPBanC5YpUh18y5vjQ625qX/view?usp=sharing
 - **GitHub repository:** https://github.com/DENIM-CODING/tokentuner
 
 ## Screenshots
