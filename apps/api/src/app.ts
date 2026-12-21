@@ -9,6 +9,7 @@ import leadRoutes from "./routes/lead.routes.js";
 import reportsRoutes from "./routes/reports.routes.js";
 
 const app: express.Express = express();
+app.set("trust proxy", 1);
 
 app.use(helmet());
 
