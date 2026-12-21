@@ -938,6 +938,70 @@ function WorkloadPage() {
               </div>
             </div>
 
+            {/* Model routing recommendations */}
+            <div className="rounded-xl border border-border bg-card p-6">
+              <h3 className="text-lg font-semibold">Model routing opportunities</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Potential savings from switching to a cheaper model that meets your
+                selected quality requirement. These estimates are separate from batch
+                and caching savings.
+              </p>
+
+              <div className="mt-5 space-y-3">
+                {result.modelRoutingRecommendations.map((recommendation, index) => (
+                  <div
+                    key={index}
+                    className="rounded-lg border border-border p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="font-semibold">Workload {index + 1}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Current: {recommendation.currentModel}
+                        </p>
+                      </div>
+
+                      {recommendation.status === "optimized" ? (
+                        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+                          Potential savings: {money(recommendation.savingsUsd)}
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+                          Keep current model
+                        </span>
+                      )}
+                    </div>
+
+                    {recommendation.status === "optimized" && (
+                      <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                        <div>
+                          <p className="text-xs text-muted-foreground">
+                            Recommended model
+                          </p>
+                          <p className="mt-1 font-medium">
+                            {recommendation.recommendedModel}
+                          </p>
+                        </div>
+
+                        <div>
+                          <p className="text-xs text-muted-foreground">
+                            Estimated reduction
+                          </p>
+                          <p className="mt-1 font-medium text-primary">
+                            {recommendation.savingsPercent.toFixed(1)}%
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                      {recommendation.reason}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <p className="text-xs leading-relaxed text-muted-foreground">
               Estimates are based on the pricing catalogue and workload assumptions
               provided. Actual costs may vary based on provider pricing changes,
